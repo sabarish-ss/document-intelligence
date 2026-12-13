@@ -1,9 +1,11 @@
 # Document Intelligence Pipeline
 
+[![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/sabarish-ss/document-intelligence/blob/main/notebook.ipynb)
+
 Extract structured, grounded `ContractRecord` JSON from unstructured contracts using Gemini 3.8 Flash (`google_genai:gemini-3.8-flash`), LangChain, and LangGraph, with per-field precision, recall, and token-cost measurement.
 
 ## Quick Start
-- **Notebook:** [`notebook.ipynb`](./notebook.ipynb)
+- **Notebook:** [`notebook.ipynb`](./notebook.ipynb) | [Open directly in Google Colab](https://colab.research.google.com/github/sabarish-ss/document-intelligence/blob/main/notebook.ipynb)
 - **Runtime:** CPU (no GPU required)
 - **LLM & Stack:** `google_genai:gemini-3.8-flash` (`langchain-google-genai`, `langgraph`, `pydantic`, `rapidfuzz`, `pymupdf`)
 - **Colab Auth:** Reads `GEMINI_API_KEY` or `GOOGLE_API_KEY` automatically from Colab Secrets (falls back to prompt if absent)
