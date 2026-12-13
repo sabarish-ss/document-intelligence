@@ -1,12 +1,13 @@
 # Document Intelligence Pipeline
 
-Extract structured, grounded `ContractRecord` JSON from unstructured contracts and measure field-level precision, recall, and token cost.
+Extract structured, grounded `ContractRecord` JSON from unstructured contracts using Gemini 3.8 Flash (`google_genai:gemini-3.8-flash`), LangChain, and LangGraph, with per-field precision, recall, and token-cost measurement.
 
 ## Quick Start
 - **Notebook:** [`notebook.ipynb`](./notebook.ipynb)
 - **Runtime:** CPU (no GPU required)
-- **Run Modes:** `QUICK_RUN = True` (3 contracts, fast sanity check) | `QUICK_RUN = False` (20 contracts, benchmark metrics)
-- **Model Config:** Set `provider:model` string and API key in Step 0 (`get_usage_metadata_callback` tracks per-model cost)
+- **LLM & Stack:** `google_genai:gemini-3.8-flash` (`langchain-google-genai`, `langgraph`, `pydantic`, `rapidfuzz`, `pymupdf`)
+- **Colab Auth:** Reads `GEMINI_API_KEY` or `GOOGLE_API_KEY` automatically from Colab Secrets (falls back to prompt if absent)
+- **Run Modes:** `QUICK_RUN = True` (3 contracts) | `QUICK_RUN = False` (20 contracts)
 
 ## Architecture & Decision Flowchart
 
@@ -15,8 +16,9 @@ Extract structured, grounded `ContractRecord` JSON from unstructured contracts a
                                    │
                                    ▼
                  ┌───────────────────────────────────┐
-                 │  Step 0: Setup & Run Mode         │
-                 │  • Load API keys & cost callback  │
+                 │  Step 0: Colab Auth & Setup       │
+                 │  • load_gemini_key() via Secrets  │
+                 │  • Model: gemini-3.8-flash        │
                  └─────────────────┬─────────────────┘
                                    │
                   QUICK_RUN? ──────┴────── Full Benchmark?
@@ -38,18 +40,18 @@ Extract structured, grounded `ContractRecord` JSON from unstructured contracts a
                      └─────────────┬─────────────┘
                                    ▼
                  ┌───────────────────────────────────┐
-                 │  Step 2-3: Schema & Context       │
+                 │  Step 2-3: Schema & Glossary      │
                  │  • Pydantic: ContractRecord       │
-                 │  • Glossary prompt toggle         │
+                 │  • Glossary context toggle        │
                  └─────────────────┬─────────────────┘
                                    │
-           Text Route ─────────────┴───────────── PDF / Image Route (Step 8)
+       Text Track (LangGraph) ─────┴───── PDF / Image Route (Step 8)
                 │                                        │
                 ▼                                        ▼
    ┌─────────────────────────┐              ┌─────────────────────────┐
-   │ Step 4: Extractors      │              │ Render page via fitz    │
+   │ Step 4: LangGraph + LLM │              │ Render page via fitz    │
    │ • Regex baseline        │              │ Multimodal HumanMessage │
-   │ • LLM .batch()          │              │ Compare cost / page     │
+   │ • StateGraph extract()  │              │ gemini-3.8-flash vision │
    │   structured output     │              └────────────┬────────────┘
    └────────────┬────────────┘                           │
                 └────────────────────┬───────────────────┘
@@ -69,20 +71,16 @@ Extract structured, grounded `ContractRecord` JSON from unstructured contracts a
                  ┌───────────────────────────────────┐
                  │  Step 6-7: Field Evals & Matrix   │
                  │  • Precision & Recall per field   │
-                 │  • Cheap vs Strong +/- Glossary   │
+                 │  • Thinking: low vs medium        │
+                 │  • Glossary OFF vs ON             │
                  └─────────────────┬─────────────────┘
                                    │
-         Glossary closes gap? ─────┴───── Strong model needed?
+        Low + Glossary holds? ─────┴───── Medium thinking needed?
                   │                                │
                   ▼                                ▼
-     [ ✔ Ship Cheap + Glossary ]     [ ✔ Ship Frontier Model ]
+     [ ✔ Ship Low + Glossary ]     [ ✔ Ship Medium Thinking ]
                   │                                │
                   └────────────────┬───────────────┘
                                    ▼
                  ● Step 9: Record Winner in Decision Log
 ```
-
-## Key Decisions Captured
-- **Context vs. Model Size:** Compare cheap model + glossary against strong model without glossary.
-- **Parser Route:** Measure clean text extraction vs. rendered PDF/image multimodal extraction cost per page.
-- **Guardrail:** Drop ungrounded hallucinations automatically before scoring precision and recall.
